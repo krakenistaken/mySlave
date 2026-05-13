@@ -1,0 +1,5 @@
+Your Conversation Log:
+You: ayo
+AI: What's good?
+
+End of Conversation
