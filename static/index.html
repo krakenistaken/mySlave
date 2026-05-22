@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>mySlave — Multi-Agent AI Studio</title>
+    <meta name="description" content="Collaborative multi-agent workspace using CrewAI for high-fidelity content research and generation.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- Marked.js for real-time Markdown rendering -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        /* ===== Reset & Variable Tokens ===== */
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg-primary: #08080f;
+            --bg-secondary: #0d0d17;
+            --bg-glass: rgba(18, 18, 30, 0.5);
+            --bg-glass-hover: rgba(26, 26, 42, 0.7);
+            
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #64748b;
+            
+            --border-light: rgba(255, 255, 255, 0.05);
+            --border-hover: rgba(255, 255, 255, 0.1);
+            
+            --color-manager: 45, 100%, 50%;     /* Gold/Amber */
+            --color-researcher: 258, 90%, 66%;  /* Violet */
+            --color-writer: 195, 90%, 50%;      /* Cyan */
+            --color-system: 215, 25%, 27%;      /* Slate */
+            
+            --radius-sm: 8px;
+            --radius-md: 14px;
+            --radius-lg: 20px;
+            --transition: 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        html, body {
+            height: 100%;
+            font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            overflow: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body {
+            background: 
+                radial-gradient(circle at 10% 20%, rgba(139, 92, 246, 0.07) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(6, 182, 212, 0.05) 0%, transparent 45%),
+                radial-gradient(circle at 50% 50%, rgba(16, 185, 129, 0.03) 0%, transparent 50%),
+                linear-gradient(180deg, #07070d 0%, #0d0d18 100%);
+        }
+
+        /* ===== Main Application Layout ===== */
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        /* ===== Top Header ===== */
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 28px;
+            height: 72px;
+            border-bottom: 1px solid var(--border-light);
+            background: rgba(8, 8, 15, 0.6);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            flex-shrink: 0;
+            z-index: 10;
+        }
+
+        .header-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-icon {
+            font-size: 24px;
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, hsl(var(--color-researcher)), hsl(var(--color-writer)));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 20px rgba(139, 92, 246, 0.3);
+        }
+
+        .brand-text h1 {
+            font-size: 20px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            background: linear-gradient(135deg, #ffffff, #cbd5e1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .brand-text p {
+            font-size: 11px;
+            color: var(--text-muted);
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .header-status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 16px;
+            background: var(--bg-glass);
+            border: 1px solid var(--border-light);
+            border-radius: 30px;
+            font-size: 13px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #ef4444;
+            box-shadow: 0 0 10px #ef4444;
+        }
+
+        .status-dot.connected {
+            background: #10b981;
+            box-shadow: 0 0 10px #10b981;
+            animation: pulse-dot 2s infinite;
+        }
+
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        /* ===== Main Workplace Layout ===== */
+        .workspace {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* ----- Left Panel (Sidebar Controls) ----- */
+        .sidebar {
+            width: 320px;
+            border-right: 1px solid var(--border-light);
+            background: rgba(10, 10, 18, 0.4);
+            display: flex;
+            flex-direction: column;
+            padding: 24px;
+            gap: 24px;
+            flex-shrink: 0;
+            overflow-y: auto;
+        }
+
+        .sidebar-section {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .section-label {
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-muted);
+        }
+
+        .model-select {
+            width: 100%;
+            padding: 12px;
+            background: var(--bg-glass);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-md);
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 14px;
+            outline: none;
+            cursor: pointer;
+            transition: border-color var(--transition);
+        }
+
+        .model-select:focus {
+            border-color: hsl(var(--color-researcher));
+        }
+
+        .task-input {
+            width: 100%;
+            height: 140px;
+            padding: 14px;
+            background: var(--bg-glass);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-md);
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 14px;
+            line-height: 1.5;
+            resize: none;
+            outline: none;
+            transition: border-color var(--transition), box-shadow var(--transition);
+        }
+
+        .task-input:focus {
+            border-color: hsl(var(--color-researcher));
+            box-shadow: 0 0 15px rgba(139, 92, 246, 0.1);
+        }
+
+        .launch-btn {
+            width: 100%;
+            padding: 14px;
+            border-radius: var(--radius-md);
+            border: none;
+            background: linear-gradient(135deg, hsl(var(--color-researcher)), #7c3aed);
+            color: white;
+            font-family: inherit;
+            font-weight: 600;
+            font-size: 15px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            box-shadow: 0 4px 20px rgba(139, 92, 246, 0.2);
+            transition: transform var(--transition), box-shadow var(--transition), opacity var(--transition);
+        }
+
+        .launch-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 24px rgba(139, 92, 246, 0.35);
+        }
+
+        .launch-btn:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+
+        .launch-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        /* ----- Center Panel (Agent Activity Board) ----- */
+        .studio-board {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 24px;
+            gap: 24px;
+            overflow: hidden;
+            background: rgba(5, 5, 10, 0.2);
+        }
+
+        .board-title {
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: -0.01em;
+            color: var(--text-secondary);
+        }
+
+        .agents-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            flex: 1;
+            min-height: 0; /* Important for scroll sizing */
+        }
+
+        /* Agent Card Glassmorphism and pulsing glows */
+        .agent-card {
+            background: var(--bg-glass);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-lg);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            overflow: hidden;
+            position: relative;
+            transition: transform var(--transition), border-color var(--transition), box-shadow var(--transition);
+        }
+
+        .agent-card.manager { --theme-color: var(--color-manager); }
+        .agent-card.researcher { --theme-color: var(--color-researcher); }
+        .agent-card.writer { --theme-color: var(--color-writer); }
+
+        .agent-card.active {
+            border-color: hsl(var(--theme-color));
+            animation: pulse-glow 2.5s infinite ease-in-out;
+            transform: scale(1.01);
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 8px rgba(0,0,0,0.4), 0 0 6px hsla(var(--theme-color), 0.15); }
+            50% { box-shadow: 0 0 20px rgba(0,0,0,0.6), 0 0 16px hsla(var(--theme-color), 0.4); }
+        }
+
+        .agent-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+        }
+
+        .agent-info {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .agent-name {
+            font-size: 16px;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .agent-role {
+            font-size: 11px;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .agent-status {
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text-muted);
+            border: 1px solid var(--border-light);
+        }
+
+        .agent-card.active .agent-status {
+            background: hsla(var(--theme-color), 0.12);
+            color: hsl(var(--theme-color));
+            border-color: hsla(var(--theme-color), 0.3);
+        }
+
+        .agent-card.completed .agent-status {
+            background: rgba(16, 185, 129, 0.12);
+            color: #10b981;
+            border-color: rgba(16, 185, 129, 0.3);
+        }
+
+        /* Scrolling thought logs */
+        .thought-log {
+            flex: 1;
+            background: rgba(5, 5, 10, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.02);
+            border-radius: var(--radius-md);
+            padding: 14px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            line-height: 1.6;
+            overflow-y: auto;
+            color: var(--text-secondary);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        .thought-log::-webkit-scrollbar { width: 4px; }
+        .thought-log::-webkit-scrollbar-thumb {
+            background: hsla(var(--theme-color), 0.2);
+            border-radius: 2px;
+        }
+
+        .log-entry.thought {
+            color: hsl(var(--theme-color));
+        }
+
+        /* ----- Right Panel (Document Preview) ----- */
+        .document-panel {
+            width: 480px;
+            border-left: 1px solid var(--border-light);
+            background: rgba(8, 8, 16, 0.5);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+        }
+
+        .doc-panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--border-light);
+            flex-shrink: 0;
+        }
+
+        .doc-panel-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 15px;
+            font-weight: 700;
+        }
+
+        .doc-metrics {
+            font-size: 12px;
+            color: var(--text-muted);
+            background: rgba(255, 255, 255, 0.03);
+            padding: 4px 10px;
+            border-radius: 12px;
+            border: 1px solid var(--border-light);
+        }
+
+        .doc-preview-area {
+            flex: 1;
+            padding: 24px;
+            overflow-y: auto;
+            line-height: 1.7;
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+
+        .doc-preview-area::-webkit-scrollbar { width: 5px; }
+        .doc-preview-area::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 3px;
+        }
+
+        /* Styled Markdown Output classes */
+        .markdown-body h1, .markdown-body h2, .markdown-body h3 {
+            color: white;
+            margin-top: 24px;
+            margin-bottom: 12px;
+            font-weight: 700;
+        }
+        .markdown-body h1 { font-size: 22px; border-bottom: 1px solid var(--border-light); padding-bottom: 8px; }
+        .markdown-body h2 { font-size: 18px; }
+        .markdown-body h3 { font-size: 15px; }
+        .markdown-body p { margin-bottom: 16px; }
+        .markdown-body ul, .markdown-body ol { margin-bottom: 16px; padding-left: 20px; }
+        .markdown-body li { margin-bottom: 6px; }
+        .markdown-body table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 18px;
+            font-size: 13px;
+        }
+        .markdown-body th, .markdown-body td {
+            border: 1px solid var(--border-light);
+            padding: 8px 12px;
+            text-align: left;
+        }
+        .markdown-body th {
+            background: rgba(255, 255, 255, 0.03);
+            color: white;
+        }
+        .markdown-body code {
+            font-family: 'JetBrains Mono', monospace;
+            background: rgba(255, 255, 255, 0.06);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+
+        .doc-empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: var(--text-muted);
+            gap: 12px;
+            text-align: center;
+        }
+
+        .doc-empty-icon {
+            font-size: 40px;
+            opacity: 0.15;
+        }
+
+        .doc-panel-footer {
+            padding: 16px 24px;
+            border-top: 1px solid var(--border-light);
+            display: flex;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+
+        .doc-action-btn {
+            flex: 1;
+            padding: 10px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-light);
+            background: var(--bg-glass);
+            color: var(--text-secondary);
+            font-family: inherit;
+            font-weight: 500;
+            font-size: 13px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: all var(--transition);
+        }
+
+        .doc-action-btn:hover:not(:disabled) {
+            background: var(--bg-glass-hover);
+            border-color: var(--border-hover);
+            color: white;
+        }
+
+        .doc-action-btn:active:not(:disabled) {
+            transform: scale(0.97);
+        }
+
+        .doc-action-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        /* ----- Bottom Console (Developer Logs) ----- */
+        .log-console {
+            height: 120px;
+            border-top: 1px solid var(--border-light);
+            background: #040408;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            color: #64748b;
+            padding: 12px 24px;
+            overflow-y: auto;
+            flex-shrink: 0;
+        }
+
+        .console-entry {
+            margin-bottom: 4px;
+        }
+
+        .console-entry.incoming { color: #38bdf8; }
+        .console-entry.outgoing { color: #f472b6; }
+        .console-entry.sys { color: #34d399; }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-brand">
+                <div class="brand-icon">🕵️</div>
+                <div class="brand-text">
+                    <h1>mySlave</h1>
+                    <p>Multi-Agent Studio</p>
+                </div>
+            </div>
+            <div class="header-status">
+                <span class="status-dot" id="status-dot"></span>
+                <span id="status-text">Disconnected</span>
+            </div>
+        </header>
+
+        <!-- Workspace -->
+        <div class="workspace">
+            <!-- Sidebar (Controls) -->
+            <aside class="sidebar">
+                <div class="sidebar-section">
+                    <span class="section-label">Manager Model 👑</span>
+                    <select class="model-select" id="model-manager">
+                        <!-- Loaded dynamically -->
+                    </select>
+                </div>
+                <div class="sidebar-section">
+                    <span class="section-label">Researcher Model 🕵️</span>
+                    <select class="model-select" id="model-researcher">
+                        <!-- Loaded dynamically -->
+                    </select>
+                </div>
+                <div class="sidebar-section">
+                    <span class="section-label">Coder/Writer Model 💻</span>
+                    <select class="model-select" id="model-writer">
+                        <!-- Loaded dynamically -->
+                    </select>
+                </div>
+                
+                <div class="sidebar-section">
+                    <span class="section-label">Goal / Topic Description</span>
+                    <textarea class="task-input" id="task-input" placeholder="E.g., Write a comprehensive research report on the implications of solid state batteries for electric vehicles in 2026."></textarea>
+                </div>
+
+                <button class="launch-btn" id="launch-btn" onclick="launchCrew()" disabled>
+                    <span>Launch Agent Crew</span>
+                    <span>🚀</span>
+                </button>
+            </aside>
+
+            <!-- Center (Agent Boards) -->
+            <section class="studio-board">
+                <h2 class="board-title">Collaborative Agency Workspace</h2>
+                <div class="agents-grid">
+                    <!-- Manager Card -->
+                    <div class="agent-card manager" id="card-manager">
+                        <div class="agent-header">
+                            <div class="agent-info">
+                                <span class="agent-name">Manager 👑</span>
+                                <span class="agent-role">Crew Orchestrator</span>
+                            </div>
+                            <span class="agent-status" id="status-manager">Idle</span>
+                        </div>
+                        <div class="thought-log" id="log-manager">
+                            <div class="log-entry">Waiting for goals...</div>
+                        </div>
+                    </div>
+
+                    <!-- Researcher Card -->
+                    <div class="agent-card researcher" id="card-researcher">
+                        <div class="agent-header">
+                            <div class="agent-info">
+                                <span class="agent-name">Researcher 🕵️</span>
+                                <span class="agent-role">Lead Tech Analyst</span>
+                            </div>
+                            <span class="agent-status" id="status-researcher">Idle</span>
+                        </div>
+                        <div class="thought-log" id="log-researcher">
+                            <div class="log-entry">Awaiting manager delegation...</div>
+                        </div>
+                    </div>
+
+                    <!-- Coder/Writer Card -->
+                    <div class="agent-card writer" id="card-writer">
+                        <div class="agent-header">
+                            <div class="agent-info">
+                                <span class="agent-name">Coder/Writer 💻</span>
+                                <span class="agent-role">Developer & Author</span>
+                            </div>
+                            <span class="agent-status" id="status-writer">Idle</span>
+                        </div>
+                        <div class="thought-log" id="log-writer">
+                            <div class="log-entry">Awaiting manager delegation...</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Panel (Document Preview) -->
+            <section class="document-panel">
+                <div class="doc-panel-header">
+                    <span class="doc-panel-title">📝 Workspace Document</span>
+                    <span class="doc-metrics" id="doc-metrics">0 words</span>
+                </div>
+                <div class="doc-preview-area" id="doc-preview">
+                    <div class="doc-empty-state" id="doc-empty-state">
+                        <span class="doc-empty-icon">📄</span>
+                        <span>Workspace document content is empty.<br>The Editor Agent will update this panel live.</span>
+                    </div>
+                    <div class="markdown-body" id="doc-content-body" style="display:none;"></div>
+                </div>
+                <div class="doc-panel-footer">
+                    <button class="doc-action-btn" id="copy-btn" onclick="copyDocument()" disabled>📋 Copy Markdown</button>
+                    <button class="doc-action-btn" id="save-btn" onclick="saveDocumentPrompt()" disabled>💾 Save to Disk</button>
+                </div>
+            </section>
+        </div>
+
+        <!-- Collapsible Console Logs -->
+        <footer class="log-console" id="log-console">
+            <div class="console-entry sys">Console initialized. Ready for operations.</div>
+        </footer>
+    </div>
+
+    <script>
+        let ws = null;
+        let isCrewRunning = false;
+        let rawDocumentContent = "";
+
+        // Elements
+        const $statusDot = document.getElementById('status-dot');
+        const $statusText = document.getElementById('status-text');
+        const $modelManager = document.getElementById('model-manager');
+        const $modelResearcher = document.getElementById('model-researcher');
+        const $modelWriter = document.getElementById('model-writer');
+        const $taskInput = document.getElementById('task-input');
+        const $launchBtn = document.getElementById('launch-btn');
+        const $console = document.getElementById('log-console');
+
+        // Agent elements
+        const cards = {
+            manager: document.getElementById('card-manager'),
+            researcher: document.getElementById('card-researcher'),
+            writer: document.getElementById('card-writer')
+        };
+        const statuses = {
+            manager: document.getElementById('status-manager'),
+            researcher: document.getElementById('status-researcher'),
+            writer: document.getElementById('status-writer')
+        };
+        const logs = {
+            manager: document.getElementById('log-manager'),
+            researcher: document.getElementById('log-researcher'),
+            writer: document.getElementById('log-writer')
+        };
+
+        // Document elements
+        const $docPreview = document.getElementById('doc-preview');
+        const $docEmpty = document.getElementById('doc-empty-state');
+        const $docContent = document.getElementById('doc-content-body');
+        const $docMetrics = document.getElementById('doc-metrics');
+        const $copyBtn = document.getElementById('copy-btn');
+        const $saveBtn = document.getElementById('save-btn');
+
+        // --- Console Helper ---
+        function writeConsole(text, direction = "sys") {
+            const entry = document.createElement('div');
+            entry.className = `console-entry ${direction}`;
+            entry.textContent = `[${new Date().toLocaleTimeString()}] ${text}`;
+            $console.appendChild(entry);
+            $console.scrollTop = $console.scrollHeight;
+        }
+
+        // --- Helper to populate select elements with preferred sorting ---
+        function populateSelect(selectEl, models, preferredKeywords) {
+            selectEl.innerHTML = "";
+            let selectedIndex = 0;
+            let bestMatchPriority = -1;
+            let bestMatchIndex = -1;
+
+            models.forEach((model, index) => {
+                const option = document.createElement('option');
+                option.value = model;
+                option.textContent = model;
+                selectEl.appendChild(option);
+
+                for (let i = 0; i < preferredKeywords.length; i++) {
+                    if (model.toLowerCase().includes(preferredKeywords[i].toLowerCase())) {
+                        let priority = preferredKeywords.length - i;
+                        if (priority > bestMatchPriority) {
+                            bestMatchPriority = priority;
+                            bestMatchIndex = index;
+                        }
+                    }
+                }
+            });
+
+            if (bestMatchIndex !== -1) {
+                selectEl.selectedIndex = bestMatchIndex;
+            } else if (models.length > 0) {
+                selectEl.selectedIndex = 0;
+            }
+        }
+
+        // --- Load local Models ---
+        async function loadModels() {
+            try {
+                writeConsole("Fetching local Ollama models...", "sys");
+                const res = await fetch('/api/models');
+                const data = await res.json();
+                const models = data.models || [];
+                
+                populateSelect($modelManager, models, ["qwen2.5:7b", "qwen2.5", "llama3.2"]);
+                populateSelect($modelResearcher, models, ["llama3.2", "qwen2.5"]);
+                populateSelect($modelWriter, models, ["qwen2.5-coder:32b", "qwen2.5-coder:7b", "qwen2.5-coder"]);
+                
+                writeConsole(`Loaded ${models.length} local Ollama models.`, "sys");
+            } catch (err) {
+                writeConsole("Failed to fetch Ollama models. Using fallback list.", "sys");
+                const fallback = ["qwen2.5-coder:32b", "qwen2.5-coder:7b", "llama3.2:latest", "gemma2:9b"];
+                populateSelect($modelManager, fallback, ["llama3.2"]);
+                populateSelect($modelResearcher, fallback, ["llama3.2"]);
+                populateSelect($modelWriter, fallback, ["qwen2.5-coder"]);
+            }
+        }
+
+        // --- WebSocket Connection ---
+        function connect() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const url = `${protocol}//${window.location.host}/ws`;
+            
+            writeConsole(`Connecting to WebSocket at ${url}...`, "sys");
+            ws = new WebSocket(url);
+
+            ws.onopen = () => {
+                $statusDot.className = "status-dot connected";
+                $statusText.textContent = "Connected";
+                $launchBtn.disabled = false;
+                writeConsole("WebSocket connection established.", "sys");
+            };
+
+            ws.onclose = () => {
+                $statusDot.className = "status-dot";
+                $statusText.textContent = "Disconnected";
+                $launchBtn.disabled = true;
+                writeConsole("WebSocket connection closed. Retrying in 3 seconds...", "sys");
+                setTimeout(connect, 3000);
+            };
+
+            ws.onerror = (err) => {
+                writeConsole("WebSocket error encountered.", "sys");
+            };
+
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                handleWSMessage(data);
+            };
+        }
+
+        // --- WS Message Dispatcher ---
+        function handleWSMessage(data) {
+            // Log raw message packets to console
+            writeConsole(JSON.stringify(data), "incoming");
+
+            switch (data.type) {
+                case 'system':
+                    writeConsole(data.content, "sys");
+                    break;
+
+                case 'stdout':
+                    routeStdout(data.agent, data.content);
+                    break;
+
+                case 'document_update':
+                    updateDocument(data.content);
+                    break;
+
+                case 'final_result':
+                    writeConsole("Agent Crew completed kickoff successfully!", "sys");
+                    finishCrewRun();
+                    break;
+
+                case 'error':
+                    writeConsole(`Error: ${data.content}`, "sys");
+                    alert(`Error: ${data.content}`);
+                    finishCrewRun();
+                    break;
+            }
+        }
+
+        // --- stdout log router ---
+        function routeStdout(agent, content) {
+            // Clear default messages on first print
+            if (logs[agent] && (logs[agent].textContent.includes("Waiting") || logs[agent].textContent.includes("Awaiting"))) {
+                logs[agent].innerHTML = "";
+            }
+
+            // Set active states
+            Object.keys(cards).forEach(key => {
+                if (key === agent) {
+                    if (!cards[key].classList.contains('active')) {
+                        cards[key].className = `agent-card ${key} active`;
+                        statuses[key].textContent = "Working";
+                    }
+                } else {
+                    // Do not mark complete if it's system or hadn't run
+                    if (cards[key].classList.contains('active')) {
+                        cards[key].className = `agent-card ${key} completed`;
+                        statuses[key].textContent = "Done";
+                    }
+                }
+            });
+
+            if (logs[agent]) {
+                const entry = document.createElement('div');
+                // Color formatting depending on keywords
+                if (content.toLowerCase().includes("thought:")) {
+                    entry.className = "log-entry thought";
+                } else {
+                    entry.className = "log-entry";
+                }
+                entry.textContent = content;
+                logs[agent].appendChild(entry);
+                logs[agent].scrollTop = logs[agent].scrollHeight;
+            }
+        }
+
+        // --- Update Preview Area ---
+        function updateDocument(content) {
+            rawDocumentContent = content;
+            $docEmpty.style.display = "none";
+            $docContent.style.display = "block";
+            
+            // Use marked library to parse markdown
+            $docContent.innerHTML = marked.parse(content);
+            
+            // Words metric
+            const words = content.trim() ? content.trim().split(/\s+/).length : 0;
+            $docMetrics.textContent = `${words} word${words !== 1 ? 's' : ''}`;
+            
+            $copyBtn.disabled = false;
+            $saveBtn.disabled = false;
+        }
+
+        // --- Copy to Clipboard ---
+        function copyDocument() {
+            if (!rawDocumentContent) return;
+            navigator.clipboard.writeText(rawDocumentContent).then(() => {
+                $copyBtn.textContent = "✓ Copied!";
+                setTimeout(() => {
+                    $copyBtn.textContent = "📋 Copy Markdown";
+                }, 2000);
+            });
+        }
+
+        // --- Save via Agent Tool or directly browser download ---
+        function saveDocumentPrompt() {
+            if (!rawDocumentContent) return;
+            const filename = prompt("Enter a filename to save this document to disk:", "report.txt");
+            if (!filename) return;
+
+            // Trigger actual browser download
+            const blob = new Blob([rawDocumentContent], { type: 'text/plain;charset=utf-8' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = filename.endsWith(".txt") || filename.endsWith(".md") ? filename : filename + ".md";
+            link.click();
+            writeConsole(`Document downloaded as ${link.download}`, "sys");
+        }
+
+        // --- Launch Crew ---
+        function launchCrew() {
+            const topic = $taskInput.value.trim();
+            const models = {
+                manager: $modelManager.value,
+                researcher: $modelResearcher.value,
+                writer: $modelWriter.value
+            };
+
+            if (!topic) {
+                alert("Please describe your goal or topic first.");
+                return;
+            }
+
+            if (isCrewRunning) return;
+
+            isCrewRunning = true;
+            $launchBtn.disabled = true;
+            $taskInput.disabled = true;
+            $modelManager.disabled = true;
+            $modelResearcher.disabled = true;
+            $modelWriter.disabled = true;
+            
+            // Reset cards UI
+            Object.keys(cards).forEach(key => {
+                cards[key].className = `agent-card ${key}`;
+                statuses[key].textContent = "Idle";
+                logs[key].innerHTML = `<div class="log-entry">Waiting for turn...</div>`;
+            });
+            
+            // Reset Document panel
+            rawDocumentContent = "";
+            $docEmpty.style.display = "flex";
+            $docContent.style.display = "none";
+            $docMetrics.textContent = "0 words";
+            $copyBtn.disabled = true;
+            $saveBtn.disabled = true;
+
+            writeConsole(`Sending Crew launch signal for topic: "${topic}"`, "outgoing");
+
+            // If ws connection has closed, reconnect
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                connect();
+                setTimeout(() => {
+                    if (ws.readyState === WebSocket.OPEN) {
+                        ws.send(JSON.stringify({ topic, models }));
+                    } else {
+                        alert("Could not establish server connection. Please try again.");
+                        finishCrewRun();
+                    }
+                }, 1000);
+            } else {
+                ws.send(JSON.stringify({ topic, models }));
+            }
+        }
+
+        function finishCrewRun() {
+            isCrewRunning = false;
+            $launchBtn.disabled = false;
+            $taskInput.disabled = false;
+            $modelManager.disabled = false;
+            $modelResearcher.disabled = false;
+            $modelWriter.disabled = false;
+
+            // Mark any active cards as complete
+            Object.keys(cards).forEach(key => {
+                if (cards[key].classList.contains('active')) {
+                    cards[key].className = `agent-card ${key} completed`;
+                    statuses[key].textContent = "Done";
+                }
+            });
+        }
+
+        // --- Init Boot ---
+        window.addEventListener('DOMContentLoaded', () => {
+            loadModels();
+            connect();
+        });
+    </script>
+</body>
+</html>
